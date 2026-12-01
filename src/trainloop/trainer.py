@@ -359,7 +359,9 @@ class BaseTrainer:
         nested paths may otherwise map to the same backend metric name.
 
         Args:
-            records: Nested dict of scalar metrics to log.
+            records: Nested dict with string keys and Python ``int`` or ``float``
+                metric values. Convert numeric NumPy scalars and scalar PyTorch
+                tensors with ``.item()`` before logging.
             dry_run: If True, hooks should avoid side effects and only report intent.
         """
         self.logger.debug("log_scalars()")

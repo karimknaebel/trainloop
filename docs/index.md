@@ -357,6 +357,17 @@ final name separated by `/`. Avoid these separators within individual keys
 because distinct nested paths can otherwise produce the same TensorBoard tag.
 `TensorBoardHook` expects PIL images and writes events to the trainer workspace.
 
+#### `JSONLHook`
+
+On rank 0, `JSONLHook()` appends one line to `workspace/metrics.jsonl` for each
+`trainer.log_scalars()` call during training and flushes it immediately. Dry runs skip the write.
+Use `filename` to choose another file in the workspace.
+
+Each line contains the training `step`, Unix time in seconds (`wall_time`), and
+the nested scalar records (`data`). NaN and infinities appear as `null` in
+`data`. An optional `non_finite` object records `"NaN"`, `"Infinity"`, or
+`"-Infinity"` at the corresponding paths.
+
 #### `ImageFileLoggerHook`
 
 Saves images to disk (useful for debugging or visualization).

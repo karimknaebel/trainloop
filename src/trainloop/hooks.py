@@ -1,3 +1,5 @@
+import json
+import math
 import os
 import shutil
 import signal
@@ -858,6 +860,66 @@ class TensorBoardHook(BaseHook):
                 f"Trying to convert {img.mode} to RGB in a best-effort manner."
             )
             return img.convert("RGB")
+
+
+class JSONLHook(BaseHook):
+    """Log nested scalar records to a JSONL file (rank 0 only)."""
+
+    def __init__(self, filename: str = "metrics.jsonl"):
+        self.filename = filename
+        self.file = None
+
+    def on_before_train(self, trainer: BaseTrainer):
+        if _dist_rank() == 0:
+            path = trainer.workspace / self.filename
+            path.parent.mkdir(parents=True, exist_ok=True)
+            self.file = path.open("a", encoding="utf-8")
+
+    def on_after_train(self, trainer: BaseTrainer):
+        if self.file is None:
+            return
+
+        self.file.close()
+        self.file = None
+
+    def on_log_scalars(
+        self, trainer: BaseTrainer, records: dict, dry_run: bool = False
+    ):
+        if self.file is None:
+            return
+
+        data, non_finite = self._split_non_finite(records)
+        event = {
+            "step": trainer.step,
+            "wall_time": time.time(),
+            "data": data,
+        }
+        if non_finite:
+            event["non_finite"] = non_finite
+        if dry_run:
+            trainer.logger.debug(f"Dry run log. Would log: {event}")
+            return
+
+        self.file.write(
+            json.dumps(event, separators=(",", ":"), allow_nan=False) + "\n"
+        )
+        self.file.flush()
+
+    @classmethod
+    def _split_non_finite(cls, value):
+        if isinstance(value, dict):
+            data = {}
+            non_finite = {}
+            for k, v in value.items():
+                data[k], non_finite_value = cls._split_non_finite(v)
+                if non_finite_value:
+                    non_finite[k] = non_finite_value
+            return data, non_finite
+        if isinstance(value, float) and not math.isfinite(value):
+            return None, (
+                "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
+            )
+        return value, None
 
 
 class ImageFileLoggerHook(BaseHook):
