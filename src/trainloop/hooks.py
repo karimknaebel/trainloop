@@ -658,7 +658,7 @@ class WandbHook(BaseHook):
     ):
         self.project = project
         self.config = config
-        self.tags = tags
+        self.tags = () if tags is None else tags
         if callable(image_format):
             self.image_format = image_format
         else:
